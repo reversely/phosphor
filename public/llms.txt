@@ -1,28 +1,19 @@
 # Phosphor
 
-> A sample studio for live LED circuit-board art. Describe a Toronto subway map, a weather board, a desk clock, or a bird. Drag the lamps. Export a bill of materials and placement an agent can order from. Trains and weather in the preview are simulated. Prices are estimates. Checkout does not manufacture anything.
+> A marketplace for PCB art. Makers list boards; a buyer pays for the fabrication files (RS-274X Gerbers and Excellon drill files) and orders the boards from PCBWay. This deployment is a sample: makers and listings are samples and checkout takes no payment. The files are real and pass an independent design-rule check.
 
 ## Pages
 
-- [Studio](/studio): chat, drag editor, live BOM, exports
-- [Gallery](/gallery): sample designs to remix
-- [How it works](/how-it-works): how Traintrackr-style boards are built, with sources
-- [For agents](/agents): copy-paste API examples
+- [Pieces](/pieces): every listing, filterable by solder mask colour
+- [A piece](/pieces/selene): render, licence, files in the zip, exact PCBWay order settings
+- [Sell](/sell): upload a Gerber zip, see which layers were found, preview the finished board
+- [Ordering](/ordering): step by step from zip to PCBWay order
+- [Library](/library): purchases and listings kept in the browser
 
 ## API
 
-- GET /api/v1/designs
-- GET /api/v1/designs/:id
-- GET /api/v1/designs/:id/export?format=csv|firmware|svg|gerber|json
-- POST /api/v1/bom with { design }
-- POST /api/v1/export with { design, format }
-- POST /api/v1/chat with { message, design }
-- GET /api/v1/manifest
-
-Design coordinates are millimetres from the top-left of the board outline. Gerbers are not generated.
-
-## Optional environment
-
-- PHOSPHOR_LLM_API_KEY — OpenAI-compatible chat key. The studio works with no key.
-- PHOSPHOR_LLM_BASE_URL — defaults to https://api.openai.com/v1
-- PHOSPHOR_LLM_MODEL — defaults to gpt-4o-mini
+- GET /api/pieces: all listings with licence, render URLs, file URL and PCBWay order settings
+- GET /api/pieces/:id: one listing with the files in its zip
+- GET /api/pieces/:id/files: the zip to upload to PCBWay
+- GET /api/pieces/:id/render/top and /render/bottom: SVG of the finished board, drawn from the same files
+- POST /api/inspect?mask=&silk=&finish= with a zip body: layers found, layers missing, size, renders
