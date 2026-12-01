@@ -11,6 +11,7 @@ interface BoardStageProps {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   onMove?: (id: string, x: number, y: number) => void;
+  onEditStart?: () => void;
   className?: string;
   showLake?: boolean;
 }
@@ -21,6 +22,7 @@ export function BoardStage({
   selectedId,
   onSelect,
   onMove,
+  onEditStart,
   className,
   showLake,
 }: BoardStageProps) {
@@ -78,6 +80,7 @@ export function BoardStage({
   function beginDrag(event: React.PointerEvent, id: string) {
     if (!interactive) return;
     event.stopPropagation();
+    onEditStart?.();
     event.currentTarget.setPointerCapture(event.pointerId);
     onSelect?.(id);
     const start = toMm(event);

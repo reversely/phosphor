@@ -29,7 +29,15 @@ export function sanitizeDesign(value: unknown): Design | null {
   }
   design.widthMm = clamp(design.widthMm, 80, 460);
   design.heightMm = clamp(design.heightMm, 70, 460);
-  design.firmware.brightness = clamp(design.firmware?.brightness ?? 8, 1, 16);
+  if (!design.firmware) {
+    design.firmware = {
+      mcu: "ESP32-WROOM-32E",
+      brightness: 8,
+      wifi: "2.4GHz",
+      displayMode: "custom",
+    };
+  }
+  design.firmware.brightness = clamp(design.firmware.brightness ?? 8, 1, 16);
   design.motion = {
     speed: clamp(design.motion?.speed ?? 1, 0.2, 3),
     trains: design.motion?.trains,
