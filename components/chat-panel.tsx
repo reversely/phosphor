@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -29,6 +29,13 @@ export function ChatPanel({
   onSend: (text: string) => void;
 }) {
   const [text, setText] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [messages, pending]);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col">
@@ -39,7 +46,7 @@ export function ChatPanel({
           Works without an API key. A model is used only if you set one.
         </p>
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-4">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-4">
         {messages.map((message, index) => (
           <div key={index} className={message.role === "user" ? "flex justify-end" : ""}>
             <div

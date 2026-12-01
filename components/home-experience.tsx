@@ -58,11 +58,13 @@ export function HomeExperience() {
               </Link>
             </motion.div>
           </div>
-          <div className="relative [perspective:1400px]">
+          <div className="hero-stage [perspective:1400px]">
+            <div className="hero-glow" />
             <div className="hero-float">
-              <div className="rounded-[28px] bg-[linear-gradient(180deg,#3a2c22,#1a140f_40%,#100e0c)] p-4 shadow-[0_40px_80px_rgba(0,0,0,0.45)] sm:p-6">
+              <div className="board-bezel">
                 <BoardStage design={TTC} className="h-auto w-full drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)]" />
               </div>
+              <div className="board-stand" aria-hidden />
             </div>
             <p className="mt-4 text-center text-xs text-cream/45">
               Schematic, not the official TTC map. Line colours follow the system’s yellow, green, and purple.

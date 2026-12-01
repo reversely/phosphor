@@ -18,7 +18,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 text-cream">
           <span className="relative grid size-5 place-items-center">
-            <span className="absolute size-5 rounded-full bg-[#f5c518]/30 blur-[3px]" />
+            <span className="header-lamp absolute size-5 rounded-full bg-[#f5c518]/30 blur-[3px]" />
             <span className="size-2 rounded-full bg-[#f5c518]" />
           </span>
           <span className="font-serif text-lg tracking-tight">Phosphor</span>

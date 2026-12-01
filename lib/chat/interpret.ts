@@ -81,8 +81,15 @@ function createFrom(lower: string, raw: string): Design | null {
     if (/\bunited states\b|\bus map\b|\bacross the (country|states)\b|\bamerica\b/.test(lower)) {
       return createByTemplate("us-weather");
     }
-    const city = cityIn(lower) ?? "Toronto";
-    return createByTemplate("city-weather", { city });
+    const named = cityIn(lower);
+    const city = named ?? "Toronto";
+    const board = createByTemplate("city-weather", { city });
+    if (!named && /\bmy city\b/.test(lower)) {
+      board.tagline = "Toronto stands in until you name a city. The preview invents the weather.";
+      board.story =
+        "You asked for your city and didn’t name one, so the bench is Toronto. Say “weather board for Lisbon” to retarget it. The lamps are a local animation, not a live forecast.";
+    }
+    return board;
   }
   if (transit || cityIn(lower)) {
     const city = cityIn(lower);
@@ -163,12 +170,10 @@ function applyModifiers(design: Design, lower: string, raw: string, notes: strin
   }
 
   if (/more (station|led|lamp|light)/.test(lower) || /denser/.test(lower)) {
-    rebuildDensity(design, (design.templateArgs.density ?? 1) * 1.35);
-    notes.push("density");
+    noteDensity(design, (design.templateArgs.density ?? 1) * 1.35, notes);
   }
   if (/fewer|less (station|led|lamp)|sparser/.test(lower)) {
-    rebuildDensity(design, Math.max(0.55, (design.templateArgs.density ?? 1) * 0.75));
-    notes.push("density");
+    noteDensity(design, Math.max(0.55, (design.templateArgs.density ?? 1) * 0.75), notes);
   }
 
   if (/\bbigger\b|\blarger\b/.test(lower)) {
@@ -235,12 +240,19 @@ function applyModifiers(design: Design, lower: string, raw: string, notes: strin
   recolor(design, lower, notes);
 }
 
-function rebuildDensity(design: Design, density: number) {
+function noteDensity(design: Design, density: number, notes: string[]) {
+  const before = design.elements.map((el) => el.id).join("|");
   const next = createByTemplate(design.template, { ...design.templateArgs, density });
+  const after = next.elements.map((el) => el.id).join("|");
+  if (before === after) {
+    notes.push("density-same");
+    return;
+  }
   design.elements = next.elements;
   design.templateArgs = next.templateArgs;
   design.widthMm = next.widthMm;
   design.heightMm = next.heightMm;
+  notes.push("density");
 }
 
 function scale(design: Design, factor: number) {
@@ -302,6 +314,9 @@ function narrate(design: Design, notes: string[]): string {
   if (notes.includes("density")) {
     bits.push("Rebuilt the schematic with a new lamp count. Anything you had dragged was reset.");
   }
+  if (notes.includes("density-same")) {
+    bits.push("This template doesn’t add or remove lamps that way. A subway map will take “more stations”.");
+  }
   if (notes.includes("scale")) bits.push(`Outline is now ${design.widthMm} × ${design.heightMm} mm.`);
   if (notes.includes("speed")) bits.push(`Motion speed is ${design.motion.speed}.`);
   if (notes.includes("brightness")) bits.push(`Brightness step ${design.firmware.brightness} of 16.`);
@@ -329,7 +344,10 @@ function intro(design: Design) {
     return `A coarse United States, ${lamps} RGB cells on a scanned matrix. Rain is moving across it. Try “show temperature” or “show wind”. Traintrackr’s real colour US map is 1,024 lamps on a 400 × 260 mm board; this one stays sparse so you can drag a cell.`;
   }
   if (design.kind === "weather") {
-    return `${design.title}: a ring for the sky, a rain column, a temperature bar. ${lamps} ${design.drive.mode === "addressable" ? design.drive.led : "matrix"} lamps. The preview invents the weather so you can see it move.`;
+    const standIn = design.tagline.includes("stands in")
+      ? "I don’t know your city, so this one is Toronto — name a city to move it. "
+      : "";
+    return `${standIn}${design.title}: a ring for the sky, a rain column, a temperature bar. ${lamps} ${design.drive.mode === "addressable" ? design.drive.led : "matrix"} lamps. The preview invents the weather so you can see it move.`;
   }
   if (design.kind === "dashboard") {
     return `${design.title} uses the clock in this browser. Twelve hour lamps, twelve minute lamps, three bars, one notification. Addressable on purpose — Timetrackr, the small Traintrackr clock, is a different circuit (RP2040, no Wi-Fi, white 0805s).`;

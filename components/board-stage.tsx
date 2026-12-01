@@ -33,36 +33,58 @@ export function BoardStage({
   const mask = design.mask === "black";
   const lake = showLake ?? design.template === "ttc";
 
+  const sheenRef = useRef<SVGEllipseElement>(null);
+
   useEffect(() => {
+    const root = svgRef.current;
+    if (!root) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
+    let visible = true;
     const paint = (now: number) => {
+      frame = 0;
+      if (!visible && !reduce) return;
       const current = designRef.current;
       const t = reduce ? 2.6 : now / 1000;
-      const root = svgRef.current;
-      if (!root) return;
+      const byId = new Map<string, LedElement>();
+      for (const el of current.elements) {
+        if (isLed(el)) byId.set(el.id, el);
+      }
       const lamps = root.querySelectorAll<SVGCircleElement>("[data-lamp]");
       const halos = root.querySelectorAll<SVGCircleElement>("[data-halo]");
       lamps.forEach((node) => {
-        const id = node.dataset.lamp;
-        const led = current.elements.find((el) => el.id === id && isLed(el)) as LedElement | undefined;
+        const led = node.dataset.lamp ? byId.get(node.dataset.lamp) : undefined;
         if (!led) return;
         const lamp = lampAt(current, led, t);
         node.setAttribute("fill", lamp.color);
-        node.style.opacity = String(0.15 + lamp.level * 0.85);
+        node.style.opacity = String(0.18 + lamp.level * 0.82);
       });
       halos.forEach((node) => {
-        const id = node.dataset.halo;
-        const led = current.elements.find((el) => el.id === id && isLed(el)) as LedElement | undefined;
+        const led = node.dataset.halo ? byId.get(node.dataset.halo) : undefined;
         if (!led) return;
         const lamp = lampAt(current, led, t);
         node.setAttribute("fill", lamp.color);
-        node.style.opacity = String(Math.max(0, lamp.level - 0.18));
+        const wide = node.dataset.haloWide === "1";
+        node.style.opacity = wide
+          ? String(Math.max(0, (lamp.level - 0.22) * 0.72))
+          : String(Math.max(0, lamp.level - 0.12) * 0.95);
       });
-      if (!reduce) frame = requestAnimationFrame(paint);
+      if (sheenRef.current && !reduce) {
+        const travel = (t * 36) % (current.heightMm + 70);
+        sheenRef.current.setAttribute("cy", String(travel - 30));
+      }
+      if (!reduce && visible) frame = requestAnimationFrame(paint);
     };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !frame && !reduce) frame = requestAnimationFrame(paint);
+    });
+    observer.observe(root);
     frame = requestAnimationFrame(paint);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [design.id, design.elements.length, design.kind, design.weatherLayer, design.motion.speed]);
 
   function toMm(event: ReactPointerEvent) {
@@ -88,9 +110,13 @@ export function BoardStage({
     if (!start || !element) return;
     const offsetX = element.x - start.x;
     const offsetY = element.y - start.y;
-    const move = (ev: PointerEvent) => {
+    let queued = 0;
+    let last: PointerEvent | null = null;
+    const flush = () => {
+      queued = 0;
+      const ev = last;
       const svg = svgRef.current;
-      if (!svg) return;
+      if (!ev || !svg) return;
       const point = svg.createSVGPoint();
       point.x = ev.clientX;
       point.y = ev.clientY;
@@ -101,7 +127,14 @@ export function BoardStage({
       const y = clamp(mapped.y + offsetY, 8, designRef.current.heightMm - 8);
       onMove?.(id, Math.round(x * 10) / 10, Math.round(y * 10) / 10);
     };
+    const move = (ev: PointerEvent) => {
+      last = ev;
+      if (queued) return;
+      queued = requestAnimationFrame(flush);
+    };
     const up = () => {
+      if (queued) cancelAnimationFrame(queued);
+      flush();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };
@@ -136,8 +169,14 @@ export function BoardStage({
           <stop offset="0.45" stopColor={mask ? "#0e0d0b" : "#0c5a36"} />
           <stop offset="1" stopColor={mask ? "#070706" : "#063221"} />
         </linearGradient>
-        <filter id={`${uid}-bloom`} x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="1.7" />
+        <filter id={`${uid}-bloom`} x="-180%" y="-180%" width="460%" height="460%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="3.4" result="wide" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0.9" result="tight" />
+          <feMerge>
+            <feMergeNode in="wide" />
+            <feMergeNode in="tight" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
         </filter>
         <filter id={`${uid}-grain`}>
           <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
@@ -173,22 +212,43 @@ export function BoardStage({
       {lake && (
         <ellipse cx="112" cy="258" rx="52" ry="16" fill="#c6a15a" opacity="0.28" />
       )}
+      <ellipse
+        ref={sheenRef}
+        cx={design.widthMm / 2}
+        cy={-30}
+        rx={design.widthMm * 0.62}
+        ry={Math.max(10, design.heightMm * 0.07)}
+        fill="#fff6e4"
+        opacity="0.055"
+        pointerEvents="none"
+      />
 
       {Array.from(groups.entries()).map(([group, leds]) => {
         const ordered = [...leds].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
         if (ordered.length < 2) return null;
         const d = ordered.map((led, i) => `${i === 0 ? "M" : "L"} ${led.x} ${led.y}`).join(" ");
+        if (!shouldTrace(ordered)) return null;
         return (
-          <path
-            key={group}
-            d={d}
-            fill="none"
-            stroke="#e0b15a"
-            strokeWidth="0.85"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            opacity="0.9"
-          />
+          <g key={group}>
+            <path
+              d={d}
+              fill="none"
+              stroke="#e0b15a"
+              strokeWidth="0.85"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              opacity="0.92"
+            />
+            <path
+              d={d}
+              className="phosphor-current"
+              fill="none"
+              stroke="#fff1c9"
+              strokeWidth="0.55"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          </g>
         );
       })}
 
@@ -212,8 +272,9 @@ export function BoardStage({
       )}
       {mcu &&
         Array.from(groups.values()).map((leds) => {
-          const first = [...leds].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0];
-          if (!first) return null;
+          const ordered = [...leds].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          const first = ordered[0];
+          if (!first || !shouldTrace(ordered)) return null;
           return (
             <path
               key={`bus-${first.id}`}
@@ -235,7 +296,8 @@ export function BoardStage({
               onPointerDown={(event) => beginDrag(event, el.id)}
               style={{ cursor: interactive ? "grab" : "default" }}
             >
-              <circle data-halo={el.id} cx={el.x} cy={el.y} r="4.4" filter={`url(#${uid}-bloom)`} opacity="0.4" />
+              <circle data-halo={el.id} data-halo-wide="1" cx={el.x} cy={el.y} r="5.6" filter={`url(#${uid}-bloom)`} opacity="0.35" />
+              <circle data-halo={el.id} cx={el.x} cy={el.y} r="2.8" filter={`url(#${uid}-bloom)`} opacity="0.55" />
               <circle cx={el.x} cy={el.y} r="2.15" fill="none" stroke="#e7c98a" strokeWidth="0.45" />
               <circle data-lamp={el.id} cx={el.x} cy={el.y} r="1.45" />
               <circle cx={el.x - 0.35} cy={el.y - 0.4} r="1.45" fill={`url(#${uid}-lens)`} pointerEvents="none" />
@@ -316,6 +378,18 @@ export function BoardStage({
         </g>
       ))}
     </svg>
+  );
+}
+
+function shouldTrace(leds: LedElement[]) {
+  const role = leds[0]?.role;
+  return (
+    role === "station" ||
+    role === "temp" ||
+    role === "rain" ||
+    role === "clock-hour" ||
+    role === "clock-minute" ||
+    role === "bar"
   );
 }
 

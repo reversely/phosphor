@@ -156,8 +156,85 @@
   }
 }
 
+.phosphor-current {
+  stroke-dasharray: 7 36;
+  animation: phosphor-current 2.6s linear infinite;
+}
+
+@keyframes phosphor-current {
+  to {
+    stroke-dashoffset: -43;
+  }
+}
+
+.hero-stage {
+  position: relative;
+}
+
+.hero-glow {
+  position: absolute;
+  inset: 8% 12% 16%;
+  background: radial-gradient(circle at 50% 45%, rgba(245, 197, 24, 0.28), rgba(14, 92, 56, 0.12) 42%, transparent 70%);
+  filter: blur(18px);
+  animation: phosphor-glow 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes phosphor-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.board-bezel {
+  border-radius: 28px;
+  background: linear-gradient(180deg, #4a3424, #1c150f 38%, #100e0c);
+  padding: 1rem;
+  box-shadow:
+    0 40px 80px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 236, 210, 0.18);
+}
+
+.board-stand {
+  width: 46%;
+  height: 14px;
+  margin: -6px auto 0;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #8a5a34, #4a2e1b 55%, #2a1a10);
+  box-shadow: 0 16px 24px rgba(0, 0, 0, 0.35);
+}
+
+.header-lamp {
+  animation: header-lamp 2.8s ease-in-out infinite;
+}
+
+@keyframes header-lamp {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-float {
+  .hero-float,
+  .phosphor-current,
+  .hero-glow,
+  .header-lamp {
     animation: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .board-bezel {
+    padding: 1.5rem;
   }
 }
